@@ -5,6 +5,7 @@ app = FastAPI(
     title="AI PDF Research Assistant",
     description="An AI-powered PDF question-answering API",
     version="1.0.0"
+    
 )
 
 
