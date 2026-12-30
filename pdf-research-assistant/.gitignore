@@ -2,11 +2,14 @@
 venv/
 .venv/
 env/
+backend/venv/
 
 # Environment variables & secrets
 .env
 .env.*
 !.env.example
+backend/.env
+frontend/.env.local
 
 # Python cache & bytecode
 __pycache__/
@@ -15,8 +18,19 @@ __pycache__/
 *.so
 
 # Generated vector store & uploaded files
+backend/vectorstore/
+backend/data/uploads/
 vectorstore/
 data/uploads/
+
+# Node / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/next-env.d.ts
+node_modules/
+.next/
+out/
 
 # Testing & tooling caches
 .pytest_cache/
