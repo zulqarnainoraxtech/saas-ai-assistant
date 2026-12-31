@@ -7,7 +7,9 @@ import {
   FileText,
   Globe,
   HardDrive,
+  Hash,
   Layers,
+  SplitSquareVertical,
   Trash2,
 } from "lucide-react";
 import {
@@ -20,6 +22,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -78,14 +81,31 @@ export function DocumentDetails({
           </DialogHeader>
 
           <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-xs text-muted-foreground">Status</span>
-              <DocumentStatusBadge status={document.status} />
+              <div className="flex items-center gap-2">
+                <Badge variant="outline">
+                  {document.source === "backend" ? "Uploaded" : "Mock Data"}
+                </Badge>
+                <DocumentStatusBadge status={document.status} />
+              </div>
             </div>
 
             <Separator />
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="flex items-start gap-2.5 sm:col-span-2">
+                <Hash className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-xs text-muted-foreground">
+                    Document ID
+                  </span>
+                  <span className="truncate font-mono text-xs font-medium">
+                    {document.id}
+                  </span>
+                </div>
+              </div>
+
               <div className="flex items-start gap-2.5">
                 <Bot className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                 <div className="flex flex-col gap-0.5">
@@ -117,12 +137,28 @@ export function DocumentDetails({
               <div className="flex items-start gap-2.5">
                 <Layers className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                 <div className="flex flex-col gap-0.5">
-                  <span className="text-xs text-muted-foreground">Pages</span>
+                  <span className="text-xs text-muted-foreground">
+                    Total Pages
+                  </span>
                   <span className="text-sm font-medium">{document.pages}</span>
                 </div>
               </div>
 
-              <div className="flex items-start gap-2.5 sm:col-span-2">
+              {typeof document.totalChunks === "number" && (
+                <div className="flex items-start gap-2.5">
+                  <SplitSquareVertical className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-xs text-muted-foreground">
+                      Total Chunks
+                    </span>
+                    <span className="text-sm font-medium">
+                      {document.totalChunks}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-start gap-2.5">
                 <Calendar className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                 <div className="flex flex-col gap-0.5">
                   <span className="text-xs text-muted-foreground">

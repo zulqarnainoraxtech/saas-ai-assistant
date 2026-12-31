@@ -58,6 +58,7 @@ import {
 import { CreateChatbotDialog } from "@/features/chatbots/components/create-chatbot-dialog";
 import { EditChatbotDialog } from "@/features/chatbots/components/edit-chatbot-dialog";
 import { useChatbots } from "@/features/chatbots/hooks/use-chatbots";
+import { useDocuments } from "@/features/knowledge-base/hooks/use-documents";
 import { getWebsiteName } from "@/features/chatbots/services/mock-chatbots";
 import type {
   Chatbot,
@@ -73,6 +74,7 @@ type StatusFilter = "All" | ChatbotStatus;
 export function ChatbotList() {
   const { chatbots, createChatbot, updateChatbot, deleteChatbot } =
     useChatbots();
+  const { documents } = useDocuments();
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
   const [createOpen, setCreateOpen] = useState(false);
@@ -228,7 +230,11 @@ export function ChatbotList() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-center">
-                        {chatbot.documentsCount}
+                        {
+                          documents.filter(
+                            (doc) => doc.chatbotId === chatbot.id
+                          ).length
+                        }
                       </TableCell>
                       <TableCell className="text-muted-foreground">
                         {formatWebsiteDate(chatbot.createdAt)}

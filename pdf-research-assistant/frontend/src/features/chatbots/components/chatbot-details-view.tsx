@@ -25,7 +25,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { ChatbotPreview } from "@/features/chatbots/components/chatbot-preview";
 import { EmbedCode } from "@/features/chatbots/components/embed-code";
+import { ChatInterface } from "@/features/chat/components/chat-interface";
 import { ChatbotKnowledgeBase } from "@/features/knowledge-base/components/chatbot-knowledge-base";
+import { useDocuments } from "@/features/knowledge-base/hooks/use-documents";
 import {
   DEFAULT_THEME_COLOR,
   THEME_COLOR_PRESETS,
@@ -46,6 +48,10 @@ export function ChatbotDetailsView({ chatbot }: ChatbotDetailsViewProps) {
   );
   const [themeColor, setThemeColor] = useState(chatbot.themeColor);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [activeTab, setActiveTab] = useState("overview");
+  const { documents, addUploadedDocument, deleteDocument } = useDocuments(
+    chatbot.id
+  );
 
   const websiteName = getWebsiteName(chatbot.websiteId);
   const safeColor = isValidHexColor(themeColor)
@@ -95,9 +101,16 @@ export function ChatbotDetailsView({ chatbot }: ChatbotDetailsViewProps) {
         </div>
       </div>
 
-      <Tabs defaultValue="overview" className="gap-4">
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => {
+          if (typeof value === "string") setActiveTab(value);
+        }}
+        className="gap-4"
+      >
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="chat">Chat</TabsTrigger>
           <TabsTrigger value="appearance">Appearance</TabsTrigger>
           <TabsTrigger value="knowledge">Knowledge Base</TabsTrigger>
           <TabsTrigger value="installation">Installation</TabsTrigger>
@@ -196,6 +209,16 @@ export function ChatbotDetailsView({ chatbot }: ChatbotDetailsViewProps) {
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="chat">
+          <ChatInterface
+            chatbotName={chatbot.name}
+            inputPlaceholder={inputPlaceholder}
+            themeColor={safeColor}
+            documents={documents}
+            onGoToKnowledgeBase={() => setActiveTab("knowledge")}
+          />
         </TabsContent>
 
         <TabsContent value="appearance">
@@ -306,6 +329,9 @@ export function ChatbotDetailsView({ chatbot }: ChatbotDetailsViewProps) {
           <ChatbotKnowledgeBase
             chatbotId={chatbot.id}
             chatbotName={chatbot.name}
+            documents={documents}
+            onUploadSuccess={addUploadedDocument}
+            onDeleteDocument={deleteDocument}
           />
         </TabsContent>
 

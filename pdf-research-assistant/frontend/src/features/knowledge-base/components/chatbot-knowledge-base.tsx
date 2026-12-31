@@ -26,19 +26,36 @@ import { DocumentStatusBadge } from "@/features/knowledge-base/components/docume
 import { DocumentUpload } from "@/features/knowledge-base/components/document-upload";
 import { useDocuments } from "@/features/knowledge-base/hooks/use-documents";
 import { formatFileSize } from "@/features/knowledge-base/services/mock-documents";
-import type { KnowledgeDocument } from "@/features/knowledge-base/types/document";
+import type {
+  KnowledgeDocument,
+  UploadDocumentResponse,
+} from "@/features/knowledge-base/types/document";
 import { formatWebsiteDate } from "@/features/websites/services/mock-websites";
 
 interface ChatbotKnowledgeBaseProps {
   chatbotId: string;
   chatbotName: string;
+  documents?: KnowledgeDocument[];
+  onUploadSuccess?: (
+    response: UploadDocumentResponse,
+    chatbotId: string,
+    sizeBytes: number
+  ) => void;
+  onDeleteDocument?: (documentId: string) => void;
 }
 
 export function ChatbotKnowledgeBase({
   chatbotId,
   chatbotName,
+  documents: controlledDocuments,
+  onUploadSuccess: controlledUploadSuccess,
+  onDeleteDocument: controlledDeleteDocument,
 }: ChatbotKnowledgeBaseProps) {
-  const { documents, addDocuments, deleteDocument } = useDocuments(chatbotId);
+  const localState = useDocuments(chatbotId);
+  const documents = controlledDocuments ?? localState.documents;
+  const addUploadedDocument =
+    controlledUploadSuccess ?? localState.addUploadedDocument;
+  const deleteDocument = controlledDeleteDocument ?? localState.deleteDocument;
   const [uploadOpen, setUploadOpen] = useState(false);
   const [selectedDocument, setSelectedDocument] =
     useState<KnowledgeDocument | null>(null);
@@ -97,7 +114,11 @@ export function ChatbotKnowledgeBase({
                           {doc.filename}
                         </button>
                         <span className="text-xs text-muted-foreground">
-                          {doc.pages} pages · {formatFileSize(doc.sizeBytes)} ·{" "}
+                          {doc.pages} pages
+                          {typeof doc.totalChunks === "number"
+                            ? ` · ${doc.totalChunks} chunks`
+                            : ""}{" "}
+                          · {formatFileSize(doc.sizeBytes)} ·{" "}
                           {formatWebsiteDate(doc.uploadedAt)}
                         </span>
                       </div>
@@ -138,7 +159,7 @@ export function ChatbotKnowledgeBase({
         onOpenChange={setUploadOpen}
         lockedChatbotId={chatbotId}
         lockedChatbotName={chatbotName}
-        onUploadComplete={addDocuments}
+        onUploadSuccess={addUploadedDocument}
       />
 
       <DocumentDetails

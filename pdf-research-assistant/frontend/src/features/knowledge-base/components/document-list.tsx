@@ -72,7 +72,7 @@ import { formatWebsiteDate } from "@/features/websites/services/mock-websites";
 type StatusFilter = "All" | DocumentStatus;
 
 export function DocumentList() {
-  const { documents, addDocuments, deleteDocument } = useDocuments();
+  const { documents, addUploadedDocument, deleteDocument } = useDocuments();
   const [searchQuery, setSearchQuery] = useState("");
   const [chatbotFilter, setChatbotFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
@@ -239,6 +239,7 @@ export function DocumentList() {
                     <TableHead>Website</TableHead>
                     <TableHead>Size</TableHead>
                     <TableHead className="text-center">Pages</TableHead>
+                    <TableHead className="text-center">Chunks</TableHead>
                     <TableHead>Uploaded</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="w-12 text-right">Actions</TableHead>
@@ -277,6 +278,11 @@ export function DocumentList() {
                         </TableCell>
                         <TableCell className="text-center">
                           {doc.pages}
+                        </TableCell>
+                        <TableCell className="text-center text-muted-foreground">
+                          {typeof doc.totalChunks === "number"
+                            ? doc.totalChunks
+                            : "—"}
                         </TableCell>
                         <TableCell className="text-muted-foreground">
                           {formatWebsiteDate(doc.uploadedAt)}
@@ -332,7 +338,7 @@ export function DocumentList() {
       <DocumentUpload
         open={uploadOpen}
         onOpenChange={setUploadOpen}
-        onUploadComplete={addDocuments}
+        onUploadSuccess={addUploadedDocument}
       />
 
       <DocumentDetails

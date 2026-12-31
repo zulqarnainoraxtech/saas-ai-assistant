@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { DashboardHeader } from "@/components/dashboard/header";
 import { Sidebar } from "@/components/dashboard/sidebar";
+import { DocumentsProvider } from "@/features/knowledge-base/context/documents-context";
 
 export default function DashboardLayout({
   children,
@@ -25,7 +26,7 @@ export default function DashboardLayout({
           <DashboardHeader />
         </Suspense>
         <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 p-4 sm:p-6">
-          {children}
+          <DocumentsProvider>{children}</DocumentsProvider>
         </main>
       </div>
     </div>

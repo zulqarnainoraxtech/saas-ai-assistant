@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FileText, Upload, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, FileText, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,10 +21,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { INITIAL_CHATBOTS } from "@/features/chatbots/services/mock-chatbots";
+import { uploadDocument } from "@/features/knowledge-base/services/document-service";
 import {
   MAX_PDF_SIZE_BYTES,
   formatFileSize,
 } from "@/features/knowledge-base/services/mock-documents";
+import type { UploadDocumentResponse } from "@/features/knowledge-base/types/document";
 import { cn } from "@/lib/utils";
 
 interface DocumentUploadProps {
@@ -32,7 +34,17 @@ interface DocumentUploadProps {
   onOpenChange: (open: boolean) => void;
   lockedChatbotId?: string;
   lockedChatbotName?: string;
-  onUploadComplete: (files: File[], chatbotId: string) => void;
+  onUploadSuccess: (
+    response: UploadDocumentResponse,
+    chatbotId: string,
+    sizeBytes: number
+  ) => void;
+}
+
+interface UploadResultItem {
+  filename: string;
+  ok: boolean;
+  message: string;
 }
 
 export function DocumentUpload({
@@ -40,10 +52,10 @@ export function DocumentUpload({
   onOpenChange,
   lockedChatbotId,
   lockedChatbotName,
-  onUploadComplete,
+  onUploadSuccess,
 }: DocumentUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const progressTimerRef = useRef<number | null>(null);
+  const submittingRef = useRef(false);
 
   const [selectedChatbotId, setSelectedChatbotId] = useState(
     lockedChatbotId ?? INITIAL_CHATBOTS[0]?.id ?? ""
@@ -51,24 +63,25 @@ export function DocumentUpload({
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
+  const [results, setResults] = useState<UploadResultItem[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [activeFileName, setActiveFileName] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
+  const [processingBackend, setProcessingBackend] = useState(false);
 
   useEffect(() => {
     if (open) {
+      submittingRef.current = false;
       setSelectedChatbotId(lockedChatbotId ?? INITIAL_CHATBOTS[0]?.id ?? "");
       setSelectedFiles([]);
       setIsDragging(false);
       setErrors([]);
+      setResults([]);
       setUploading(false);
+      setActiveFileName(null);
       setProgress(0);
+      setProcessingBackend(false);
     }
-    return () => {
-      if (progressTimerRef.current !== null) {
-        window.clearInterval(progressTimerRef.current);
-        progressTimerRef.current = null;
-      }
-    };
   }, [open, lockedChatbotId]);
 
   const selectedChatbotLabel =
@@ -117,7 +130,9 @@ export function DocumentUpload({
     );
   }
 
-  function handleStartUpload() {
+  async function handleStartUpload() {
+    if (submittingRef.current || uploading) return;
+
     const targetChatbotId = lockedChatbotId ?? selectedChatbotId;
     const nextErrors: string[] = [];
 
@@ -132,38 +147,70 @@ export function DocumentUpload({
       return;
     }
 
+    submittingRef.current = true;
     setErrors([]);
+    setResults([]);
     setUploading(true);
-    setProgress(10);
 
-    progressTimerRef.current = window.setInterval(() => {
-      setProgress((prev) => {
-        const next = Math.min(prev + 18, 100);
-        if (next >= 100) {
-          if (progressTimerRef.current !== null) {
-            window.clearInterval(progressTimerRef.current);
-            progressTimerRef.current = null;
-          }
-          onUploadComplete(selectedFiles, targetChatbotId);
-          window.setTimeout(() => {
-            setUploading(false);
-            onOpenChange(false);
-          }, 250);
+    const filesToUpload = [...selectedFiles];
+    const failedFiles: File[] = [];
+    const nextResults: UploadResultItem[] = [];
+
+    try {
+      for (const file of filesToUpload) {
+        setActiveFileName(file.name);
+        setProgress(0);
+        setProcessingBackend(false);
+
+        try {
+          const response = await uploadDocument(file, (percent) => {
+            setProgress(percent);
+            if (percent >= 100) {
+              setProcessingBackend(true);
+            }
+          });
+
+          onUploadSuccess(response, targetChatbotId, file.size);
+          nextResults.push({
+            filename: response.filename,
+            ok: true,
+            message: `Indexed (${response.total_pages} pages, ${response.total_chunks} chunks)`,
+          });
+        } catch (error) {
+          failedFiles.push(file);
+          nextResults.push({
+            filename: file.name,
+            ok: false,
+            message:
+              error instanceof Error ? error.message : "Upload failed.",
+          });
         }
-        return next;
-      });
-    }, 180);
+
+        setResults([...nextResults]);
+      }
+
+      setSelectedFiles(failedFiles);
+    } finally {
+      submittingRef.current = false;
+      setUploading(false);
+      setActiveFileName(null);
+      setProcessingBackend(false);
+      setProgress(0);
+    }
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !uploading && onOpenChange(next)}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => !uploading && onOpenChange(next)}
+    >
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Upload PDF Documents</DialogTitle>
           <DialogDescription>
             {lockedChatbotName
-              ? `Add PDF files to ${lockedChatbotName}'s knowledge base (max 10 MB per file).`
-              : "Upload one or more PDFs and assign them to a specific chatbot (max 10 MB per file)."}
+              ? `Upload PDFs to the FastAPI backend for ${lockedChatbotName} (max 10 MB per file).`
+              : "Upload one or more PDFs to the FastAPI backend and assign them to a chatbot (max 10 MB per file)."}
           </DialogDescription>
         </DialogHeader>
 
@@ -294,9 +341,13 @@ export function DocumentUpload({
 
           {uploading && (
             <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>Uploading {selectedFiles.length} file(s)...</span>
-                <span>{progress}%</span>
+              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span className="truncate">
+                  {processingBackend
+                    ? `Processing ${activeFileName ?? "PDF"} (embeddings & FAISS)...`
+                    : `Uploading ${activeFileName ?? "PDF"}...`}
+                </span>
+                <span className="shrink-0">{progress}%</span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                 <div
@@ -304,6 +355,36 @@ export function DocumentUpload({
                   style={{ width: `${progress}%` }}
                 />
               </div>
+            </div>
+          )}
+
+          {results.length > 0 && (
+            <div className="flex max-h-36 flex-col gap-1.5 overflow-y-auto">
+              {results.map((item, index) => (
+                <div
+                  key={`${item.filename}-${index}`}
+                  className={cn(
+                    "flex items-start gap-2 rounded-md border px-3 py-2 text-xs",
+                    item.ok
+                      ? "border-border bg-muted/40 text-foreground"
+                      : "border-destructive/30 bg-destructive/5 text-destructive"
+                  )}
+                >
+                  {item.ok ? (
+                    <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" />
+                  ) : (
+                    <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+                  )}
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="truncate font-medium">
+                      {item.filename}
+                    </span>
+                    <span className="text-[11px] opacity-85">
+                      {item.message}
+                    </span>
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>
@@ -315,7 +396,7 @@ export function DocumentUpload({
             disabled={uploading}
             onClick={() => onOpenChange(false)}
           >
-            Cancel
+            {results.length > 0 && selectedFiles.length === 0 ? "Done" : "Cancel"}
           </Button>
           <Button
             type="button"
@@ -323,7 +404,7 @@ export function DocumentUpload({
             onClick={handleStartUpload}
           >
             {uploading
-              ? "Uploading..."
+              ? "Processing..."
               : `Upload ${selectedFiles.length > 0 ? `(${selectedFiles.length})` : "PDF"}`}
           </Button>
         </DialogFooter>
